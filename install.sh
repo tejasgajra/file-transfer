@@ -9,15 +9,22 @@ mkdir -p "$CONF"
 
 if [ -n "$PREFIX" ] && echo "$PREFIX" | grep -q com.termux; then
     BIN="$PREFIX/bin"
-    pkg install -y python rsync openssh >/dev/null
+    pkg install -y python rsync openssh procps >/dev/null
     [ -d "$HOME/storage" ] || termux-setup-storage
     mkdir -p "$HOME/bin"
     ln -sf "$ROOT/android/termux-file-editor" "$HOME/bin/termux-file-editor"
     if [ ! -f "$CONF/self" ]; then
         printf "Which device is this (e.g. phone, tab)? "; read -r me; echo "$me" > "$CONF/self"
     fi
+    mkdir -p "$HOME/.ssh"
+    [ -f "$HOME/.ssh/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -f "$HOME/.ssh/id_ed25519"
+    if [ -n "$FT_GITHUB_USER" ]; then  # trust the laptops via the keys on your GitHub account
+        curl -fsSL "https://github.com/$FT_GITHUB_USER.keys" >> "$HOME/.ssh/authorized_keys"
+        sort -u -o "$HOME/.ssh/authorized_keys" "$HOME/.ssh/authorized_keys"
+    fi
     pgrep sshd >/dev/null || sshd
-    echo "sshd on port 8022. Add your laptops' public keys to ~/.ssh/authorized_keys."
+    echo "sshd on port 8022. This device's key (add it to the laptops' ~/.ssh/authorized_keys to send from here):"
+    cat "$HOME/.ssh/id_ed25519.pub"
     grep -q "pgrep sshd" "$HOME/.bashrc" 2>/dev/null || echo 'pgrep sshd >/dev/null || sshd' >> "$HOME/.bashrc"
 else
     BIN="$HOME/.local/bin"

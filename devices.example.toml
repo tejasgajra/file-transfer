@@ -24,10 +24,12 @@ aliases = ["tablet", "s9", "tab s9"]
 [devices.dell]
 kind = "linux"
 host = "tejas-dell"
+ssh_user = "tejas"           # needed from Termux, whose own username differs
 aliases = ["mint", "laptop"]
 inbox = "~/Downloads"
 
 [devices.pop]
 kind = "linux"
 host = "study-buddy"          # the Pop!_OS COSMIC laptop's Tailscale name
+ssh_user = "tejas"
 aliases = ["popos", "cosmic"]
