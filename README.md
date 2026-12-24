@@ -34,20 +34,18 @@ The laptops reach each other over SSH. Do this once in each direction:
 ssh-copy-id study-buddy
 ```
 
+**If a laptop runs Tailscale SSH** (`tailscale set --ssh`), it handles port 22 for tailnet connections itself, ignoring `authorized_keys`. Its default `"action": "check"` rule asks for a browser login, which a background transfer can't complete. Change that rule to `"action": "accept"` in the admin console (Access controls → `ssh`), or turn Tailscale SSH off on that laptop.
+
 ### Android (phone and tab): Termux
 Wireless transfers need an SSH server on the device. Termux provides it.
 
 1. Install **Termux** from F-Droid (the Play Store build is outdated).
 2. In Termux:
    ```bash
-   pkg install git && git clone https://github.com/tejasgajra/file-transfer.git ~/file-transfer
-   ~/file-transfer/install.sh     # installs python/rsync/openssh, asks "phone" or "tab", starts sshd on :8022
-   passwd                         # temporary, for copying keys
+   curl -fsSL https://raw.githubusercontent.com/tejasgajra/file-transfer/main/android/bootstrap.sh | sh -s phone   # or: sh -s tab
    ```
-3. From each laptop:
-   ```bash
-   ssh-copy-id -p 8022 tejass-phone
-   ```
+   This installs python/rsync/openssh, starts sshd on :8022, and trusts the laptops through the keys on github.com/tejasgajra.keys.
+3. When Android asks, allow Termux **All files access**. Without it, Termux can't list PDFs and other documents. Set Termux's battery use to Unrestricted.
 4. Open Termux once after a reboot, or install Termux:Boot, so `sshd` is running.
 
 **Sending a PDF from the phone:** Share → Termux → **Edit**. It asks which device and sends the file. From a Termux shell, `ft send file.pdf laptop` works too.
