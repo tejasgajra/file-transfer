@@ -19,6 +19,19 @@ ft jobs | ft status <id> | ft cancel <id>
 ```
 Add `--via usb` or `--via net` to force a route. Add `-d` to start a transfer without watching it.
 
+## Drop-files page
+
+`ft web` serves a page where you drop files, pick a device, and press Send. Files go to that device's Downloads folder unless you type another folder.
+
+- On the laptop running it: http://localhost:8484
+- From your phone, tab or other laptop: `http://<laptop's tailscale name>:8484`, e.g. http://tejas-dell:8484
+
+Files for the laptop itself are saved directly. For any other device the file is uploaded to the laptop, then sent with the usual ft transfer: USB if plugged in, otherwise Tailscale. Progress shows on the page.
+
+Install it as a login service with `./install.sh --web` (systemd user unit `ft-web`). Manage it with `systemctl --user status|restart|stop ft-web`.
+
+The page listens only on localhost and the laptop's Tailscale addresses, not your Wi-Fi/LAN. There is no password, so any device on your tailnet can use it. Requests from other websites are refused (custom-header + Host checks).
+
 ## Setup
 
 ### Linux laptops (both)

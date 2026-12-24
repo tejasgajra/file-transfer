@@ -61,12 +61,22 @@ def main(argv: list[str] | None = None) -> int:
     lk = sub.add_parser("link", help="remember which USB-connected Android device is DEVICE")
     lk.add_argument("device")
     sub.add_parser("mcp", help="run the MCP server on stdio")
+    w = sub.add_parser("web", help="drag-and-drop page on http://localhost:8484 and your tailnet")
+    w.add_argument("--port", type=int, default=8484)
     sub.add_parser("_run").add_argument("job_id")
     a = p.parse_args(argv)
 
     if a.cmd == "mcp":
         from .mcp import serve
         serve()
+        return 0
+    if a.cmd == "web":
+        from .web import serve
+        try:
+            serve(a.port)
+        except FtError as e:
+            print(f"ft: {e}", file=sys.stderr)
+            return 2
         return 0
     if a.cmd == "_run":
         jobs.run(a.job_id)

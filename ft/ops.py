@@ -4,6 +4,7 @@ from __future__ import annotations
 import glob
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from .config import ANDROID_STORAGE, KINDS, Config, FtError
@@ -113,9 +114,8 @@ def size_of(ep: Endpoint, path: str) -> int | None:
 
 
 def device_status(cfg: Config) -> list[dict]:
-    res = []
-    for dev in cfg.devices.values():
-        row = {"name": dev.name, "kind": dev.kind, "host": dev.host, "aliases": dev.aliases}
+    def one(dev):
+        row = {"name": dev.name, "kind": dev.kind, "host": dev.host, "aliases": dev.aliases, "inbox": dev.inbox}
         if cfg.self_name == dev.name:
             row.update(this_device=True, online=True, via=["local"])
         else:
@@ -125,5 +125,7 @@ def device_status(cfg: Config) -> list[dict]:
             if reachable(dev):
                 via.append("tailscale")
             row.update(online=bool(via), via=via)
-        res.append(row)
-    return res
+        return row
+
+    with ThreadPoolExecutor(max_workers=8) as ex:  # reachability checks run in parallel
+        return list(ex.map(one, cfg.devices.values()))

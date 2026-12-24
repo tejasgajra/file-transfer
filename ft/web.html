@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ft — send files</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%232563eb' d='M12 3l5 5h-3v6h-4V8H7zM5 17h14v3H5z'/></svg>">
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #16181d; --muted: #646b78; --line: #e3e6eb;
+  --accent: #2563eb; --accent-soft: #e8efff; --ok: #15803d; --ok-soft: #e7f6ec; --err: #b42318; --err-soft: #fdecea;
+  --radius: 14px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115; --card: #181b21; --text: #eceef2; --muted: #9aa1ad; --line: #2a2e36;
+    --accent: #5b8cff; --accent-soft: #1d2a47; --ok: #4ade80; --ok-soft: #15291d; --err: #ff7b72; --err-soft: #3a1c1a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
+.host { color: var(--muted); font-size: 13px; }
+h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 22px 0 8px; }
+
+#drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 150px; padding: 20px; border: 2px dashed var(--line); border-radius: var(--radius);
+  background: var(--card); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
+#drop:hover, #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+#drop svg { width: 34px; height: 34px; color: var(--accent); }
+#drop strong { font-size: 16px; }
+#drop span { color: var(--muted); font-size: 13px; }
+input[type=file] { display: none; }
+
+.list { display: flex; flex-direction: column; gap: 6px; }
+.file { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line);
+  border-radius: 10px; padding: 9px 12px; }
+.file .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .size { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.x { border: 0; background: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; line-height: 1; }
+.x:hover { color: var(--err); }
+
+#devices { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.dev { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
+  font: inherit; cursor: pointer; transition: border-color .12s, background .12s; }
+.dev:hover:not(:disabled) { border-color: var(--accent); }
+.dev[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.dev:disabled { opacity: .45; cursor: not-allowed; }
+.dev .top { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.dev svg { width: 18px; height: 18px; color: var(--muted); }
+.dev .via { font-size: 12px; color: var(--muted); }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 4px; vertical-align: 1px; }
+.dev:disabled .dot { background: var(--muted); }
+
+label.folder { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
+#dest { width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; }
+#dest:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
+#send { width: 100%; margin-top: 16px; padding: 13px; font: inherit; font-weight: 600; font-size: 16px;
+  color: #fff; background: var(--accent); border: 0; border-radius: 12px; cursor: pointer; }
+#send:disabled { background: var(--line); color: var(--muted); cursor: not-allowed; }
+.hint { color: var(--muted); font-size: 13px; margin-top: 8px; text-align: center; min-height: 1.2em; }
+
+.job { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.job .row { display: flex; gap: 10px; align-items: baseline; }
+.job .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.job .state { font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.job .detail { font-size: 12.5px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.bar { height: 4px; border-radius: 4px; background: var(--line); margin-top: 8px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.job.done .bar i { background: var(--ok); width: 100%; }
+.job.done .state { color: var(--ok); }
+.job.failed { border-color: var(--err); background: var(--err-soft); }
+.job.failed .state, .job.failed .detail { color: var(--err); }
+.empty { color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Send files</h1>
+    <span class="host" id="host"></span>
+  </header>
+
+  <label id="drop" for="pick" tabindex="0">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+    <strong>Drop files here</strong>
+    <span>or tap to choose</span>
+  </label>
+  <input type="file" id="pick" multiple>
+
+  <div id="picked-wrap" hidden>
+    <h2>Files</h2>
+    <div class="list" id="picked"></div>
+  </div>
+
+  <h2>Send to</h2>
+  <div id="devices"><span class="empty">Checking devices…</span></div>
+  <label class="folder">Folder <span id="dest-hint"></span>
+    <input id="dest" type="text" autocomplete="off" spellcheck="false" placeholder="Downloads">
+  </label>
+
+  <button id="send" disabled>Send</button>
+  <div class="hint" id="hint">Add files, then choose a device.</div>
+
+  <div id="jobs-wrap" hidden>
+    <h2>Activity</h2>
+    <div class="list" id="jobs"></div>
+  </div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const ICON = {
+  android: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+  linux: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M2 20h20"/></svg>',
+};
+let files = [], devices = [], thisName = null, target = null, sending = false;
+const active = new Map();   // job id -> row element
+
+function human(n) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + u[i];
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------- files ----------
+function addFiles(list) {
+  for (const f of list) if (!files.some(g => g.name === f.name && g.size === f.size)) files.push(f);
+  renderFiles();
+}
+function renderFiles() {
+  $("#picked-wrap").hidden = !files.length;
+  $("#picked").innerHTML = files.map((f, i) =>
+    `<div class="file"><span class="name" title="${esc(f.name)}">${esc(f.name)}</span>
+     <span class="size">${human(f.size)}</span>
+     <button class="x" data-i="${i}" aria-label="Remove ${esc(f.name)}">×</button></div>`).join("");
+  update();
+}
+$("#picked").addEventListener("click", e => {
+  if (e.target.dataset.i !== undefined) { files.splice(+e.target.dataset.i, 1); renderFiles(); }
+});
+$("#pick").addEventListener("change", e => { addFiles(e.target.files); e.target.value = ""; });
+const drop = $("#drop");
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles(e.dataTransfer.files));
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#pick").click(); } });
+// dropping anywhere on the page works too
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if (e.target !== drop && !drop.contains(e.target)) addFiles(e.dataTransfer.files); });
+
+// ---------- devices ----------
+function viaText(d) {
+  if (d.this_device) return "this computer";
+  if (!d.online) return "offline";
+  return d.via.map(v => v === "usb" ? "USB" : "Tailscale").join(" + ");
+}
+async function loadDevices() {
+  try {
+    const r = await (await fetch("/api/devices")).json();
+    thisName = r.this; devices = r.devices;
+    $("#host").textContent = thisName ? "on " + thisName : "";
+    if (target && !devices.find(d => d.name === target && d.online)) target = null;
+    renderDevices();
+  } catch { $("#devices").innerHTML = '<span class="empty">Could not load devices.</span>'; }
+}
+function renderDevices() {
+  // this computer first, then reachable ones
+  const sorted = [...devices].sort((a, b) => (b.this_device | 0) - (a.this_device | 0) || (b.online | 0) - (a.online | 0));
+  $("#devices").innerHTML = sorted.map(d =>
+    `<button class="dev" data-name="${esc(d.name)}" aria-pressed="${d.name === target}" ${d.online ? "" : "disabled"}>
+       <span class="top">${ICON[d.kind] || ICON.linux}${esc(d.name)}</span>
+       <span class="via"><span class="dot"></span>${viaText(d)}</span></button>`).join("");
+  update();
+}
+$("#devices").addEventListener("click", e => {
+  const b = e.target.closest(".dev"); if (!b || b.disabled) return;
+  target = b.dataset.name; renderDevices();
+});
+
+function update() {
+  const d = devices.find(x => x.name === target);
+  $("#dest").placeholder = d ? d.inbox : "Downloads";
+  $("#dest-hint").textContent = d ? "(empty = " + d.inbox + ")" : "";
+  const btn = $("#send");
+  btn.disabled = sending || !files.length || !target;
+  btn.textContent = files.length && target
+    ? `Send ${files.length} file${files.length > 1 ? "s" : ""} to ${target}` : "Send";
+  $("#hint").textContent = sending ? "Uploading…" : !files.length ? "Add files, then choose a device."
+    : !target ? "Choose a device to send to." : "";
+}
+
+// ---------- sending ----------
+function jobRow(file, dev) {
+  $("#jobs-wrap").hidden = false;
+  const el = document.createElement("div");
+  el.className = "job";
+  el.innerHTML = `<div class="row"><span class="name"></span><span class="state">waiting</span></div>
+                  <div class="detail"></div><div class="bar"><i></i></div>`;
+  el.querySelector(".name").textContent = file.name;
+  el.querySelector(".detail").textContent = "to " + dev;
+  $("#jobs").prepend(el);
+  return el;
+}
+function setRow(el, { state, detail, pct, cls }) {
+  if (state !== undefined) el.querySelector(".state").textContent = state;
+  if (detail !== undefined) el.querySelector(".detail").textContent = detail;
+  if (pct !== undefined) el.querySelector(".bar i").style.width = pct + "%";
+  if (cls) el.classList.add(cls);
+  if (cls === "done") el.querySelector(".bar i").style.width = "100%";
+}
+function upload(file, dev, dest, el) {
+  return new Promise(resolve => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/upload");
+    x.setRequestHeader("X-FT", "1");
+    x.setRequestHeader("X-FT-Name", encodeURIComponent(file.name));
+    x.setRequestHeader("X-FT-Device", encodeURIComponent(dev));
+    if (dest) x.setRequestHeader("X-FT-Dest", encodeURIComponent(dest));
+    const remote = dev !== thisName;
+    x.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      const p = Math.round(100 * e.loaded / e.total);
+      // for another device the upload is the first half of the journey
+      setRow(el, { state: `uploading ${p}%`, pct: remote ? p / 2 : p });
+    };
+    x.onload = () => {
+      let r = {}; try { r = JSON.parse(x.responseText); } catch {}
+      if (x.status !== 200) setRow(el, { state: "failed", detail: r.error || "HTTP " + x.status, cls: "failed" });
+      else if (r.status === "done") setRow(el, { state: "saved", detail: r.saved, cls: "done" });
+      else { setRow(el, { state: "sending…", detail: `to ${r.device}:${r.dest} via ${r.via}`, pct: 50 }); active.set(r.job, el); poll(); }
+      resolve();
+    };
+    x.onerror = () => { setRow(el, { state: "failed", detail: "connection lost during upload", cls: "failed" }); resolve(); };
+    x.send(file);
+  });
+}
+$("#send").addEventListener("click", async () => {
+  const dev = target, dest = $("#dest").value.trim(), batch = files.splice(0);
+  sending = true; renderFiles();
+  const rows = batch.map(f => jobRow(f, dev));
+  for (let i = 0; i < batch.length; i++) await upload(batch[i], dev, dest, rows[i]);
+  sending = false; update();
+});
+
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  while (active.size) {
+    try {
+      const r = await (await fetch("/api/jobs?ids=" + [...active.keys()].join(","))).json();
+      for (const [id, st] of Object.entries(r)) {
+        const el = active.get(id); if (!el) continue;
+        const p = parseInt(st.progress) || 0;
+        if (st.status === "done") { setRow(el, { state: "sent", detail: st.to.replace(/ \(.*\)$/, "") + "/" + st.name, cls: "done" }); active.delete(id); }
+        else if (st.status === "failed" || st.status === "cancelled") { setRow(el, { state: st.status, detail: st.error || "", cls: "failed" }); active.delete(id); }
+        else setRow(el, { state: `sending ${p}%` + (st.speed ? " · " + st.speed : ""), pct: 50 + p / 2 });
+      }
+    } catch {}
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  polling = false;
+}
+
+loadDevices();
+setInterval(loadDevices, 20000);
+</script>
+</body>
+</html>

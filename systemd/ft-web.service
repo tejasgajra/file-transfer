@@ -1,0 +1,13 @@
+[Unit]
+Description=ft drop-files page (http://localhost:8484 and this machine's tailnet name)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/ft web
+# Wait for Tailscale: exit (and get restarted) until its IP exists, so the tailnet address is always served
+Environment=FT_WEB_REQUIRE_TAILSCALE=1
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

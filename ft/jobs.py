@@ -81,7 +81,8 @@ def _leg(src: Endpoint, src_path: str, dst: Endpoint, dst_dir: str) -> tuple[lis
 
 
 def start(cfg: Config, src_device: str, src_path: str, dst_device: str, dst_dir: str | None = None,
-          via: str | None = None) -> dict:
+          via: str | None = None, cleanup: str | None = None) -> dict:
+    """cleanup: a path to delete once the transfer is done (e.g. a staged upload)."""
     src_dev, dst_dev = cfg.get(src_device), cfg.get(dst_device)
     if src_dev.name == dst_dev.name:
         raise FtError("Source and destination are the same device")
@@ -108,6 +109,7 @@ def start(cfg: Config, src_device: str, src_path: str, dst_device: str, dst_dir:
         "legs": [{"cmds": c, "watch": w} for c, w in legs], "leg": 0,
         "relay": str(STATE_DIR / "relay" / job_id) if len(legs) > 1 else None,
         "log": str(JOBS / f"{job_id}.log"),
+        "cleanup": cleanup,
     }
     _save(job)
     p = subprocess.Popen([sys.executable, "-m", "ft", "_run", job_id], cwd=PKG_PARENT,
@@ -144,6 +146,8 @@ def run(job_id: str) -> None:
     job["ended"] = time.time()
     if job.get("relay") and (job["status"] == "done" or job["status"] == "cancelled"):
         subprocess.call(["rm", "-rf", job["relay"]])
+    if job.get("cleanup") and job["status"] == "done":
+        subprocess.call(["rm", "-rf", job["cleanup"]])
     _save(job)
 
 

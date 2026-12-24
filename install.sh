@@ -2,6 +2,7 @@
 # Install ft on this device (Linux or Termux on Android).
 #   ./install.sh                 install the `ft` command + config
 #   ./install.sh --claude        also register the MCP server with Claude Code (user scope)
+#   ./install.sh --web           also run the drop-files page at login (systemd user service, Linux)
 set -e
 ROOT=$(cd "$(dirname "$0")" && pwd)
 CONF="$HOME/.config/ft"
@@ -38,6 +39,15 @@ ln -sf "$ROOT/bin/ft" "$BIN/ft"
 [ -f "$CONF/devices.toml" ] || cp "$ROOT/devices.example.toml" "$CONF/devices.toml"
 echo "ft -> $BIN/ft ; config: $CONF/devices.toml"
 
-if [ "$1" = "--claude" ]; then
-    claude mcp add --scope user ft -- "$ROOT/bin/ft" mcp
-fi
+for arg in "$@"; do
+    case "$arg" in
+        --claude) claude mcp add --scope user ft -- "$ROOT/bin/ft" mcp ;;
+        --web)
+            mkdir -p "$HOME/.config/systemd/user"
+            ln -sf "$ROOT/systemd/ft-web.service" "$HOME/.config/systemd/user/ft-web.service"
+            systemctl --user daemon-reload
+            systemctl --user enable --now ft-web.service
+            systemctl --user restart ft-web.service
+            echo "drop page: http://localhost:8484  (from other devices: http://$(hostname):8484)" ;;
+    esac
+done
