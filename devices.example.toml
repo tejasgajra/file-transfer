@@ -1,0 +1,33 @@
+# ft device registry. Copy to ~/.config/ft/devices.toml on every device
+# (the same file works everywhere; each device detects which one it is from
+# its hostname, or set `self = "<name>"` / env FT_SELF - required in Termux).
+#
+# host     = Tailscale MagicDNS name (or 100.x IP)
+# kind     = "android" (reached by USB adb when plugged in, else Termux sshd on 8022)
+#            "linux"   (reached by ssh on 22)
+# roots    = where find_files searches (android: /storage/emulated/0, linux: ~)
+# inbox    = default destination (android: Download, linux: ~/Downloads)
+# aliases  = other names you might say ("transfer X from my tablet")
+
+# self = "dell"
+
+[devices.phone]
+kind = "android"
+host = "tejass-phone"
+aliases = ["mobile", "android"]
+
+[devices.tab]
+kind = "android"
+host = "tejass-tab-s9-fe"
+aliases = ["tablet", "s9", "tab s9"]
+
+[devices.dell]
+kind = "linux"
+host = "tejas-dell"
+aliases = ["mint", "laptop"]
+inbox = "~/Downloads"
+
+[devices.pop]
+kind = "linux"
+host = "study-buddy"          # the Pop!_OS COSMIC laptop's Tailscale name
+aliases = ["popos", "cosmic"]

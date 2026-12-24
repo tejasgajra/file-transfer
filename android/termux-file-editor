@@ -1,0 +1,13 @@
+#!/data/data/com.termux/files/usr/bin/sh
+# Android share sheet -> Termux -> "Edit" lands here with the shared file's path.
+# Asks which device to send it to, then sends it over Tailscale.
+FT="$HOME/file-transfer/bin/ft"
+f="$1"
+[ -f "$f" ] || { echo "No file: $f"; sleep 3; exit 1; }
+echo "Send: $(basename "$f")"
+echo
+"$FT" devices
+echo
+printf "To device [laptop]: "; read -r dev
+"$FT" send "$f" "${dev:-laptop}" && rm -f "$f"   # Termux keeps a copy in ~/downloads; clean it up
+echo; printf "Press Enter to close"; read -r _
