@@ -9,12 +9,14 @@ mkdir -p "$CONF"
 
 if [ -n "$PREFIX" ] && echo "$PREFIX" | grep -q com.termux; then
     BIN="$PREFIX/bin"
-    pkg install -y python rsync openssh procps >/dev/null
+    pkg install -y -o Dpkg::Options::=--force-confnew python rsync openssh procps >/dev/null
     [ -d "$HOME/storage" ] || termux-setup-storage
     mkdir -p "$HOME/bin"
     ln -sf "$ROOT/android/termux-file-editor" "$HOME/bin/termux-file-editor"
     if [ ! -f "$CONF/self" ]; then
-        printf "Which device is this (e.g. phone, tab)? "; read -r me; echo "$me" > "$CONF/self"
+        me="$FT_DEVICE"
+        [ -n "$me" ] || { printf "Which device is this (e.g. phone, tab)? "; read -r me; }
+        echo "$me" > "$CONF/self"
     fi
     mkdir -p "$HOME/.ssh"
     [ -f "$HOME/.ssh/id_ed25519" ] || ssh-keygen -q -t ed25519 -N '' -f "$HOME/.ssh/id_ed25519"
