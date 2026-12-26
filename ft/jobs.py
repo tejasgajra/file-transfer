@@ -298,6 +298,7 @@ def status(cfg: Config, job_id: str) -> dict:
     if done is not None and job["bytes_total"]:
         out["progress"] = f"{min(100, 100 * done // job['bytes_total'])}%"
         out["copied"] = human(done)
+        out["copied_bytes"], out["total_bytes"] = done, job["bytes_total"]
         t0 = job.get("started") or job["created"]
         el = (job.get("ended") or time.time()) - t0
         if el > 1 and done:

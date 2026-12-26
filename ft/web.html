@@ -216,6 +216,36 @@ function setRow(el, { state, detail, pct, cls }) {
   if (cls) el.classList.add(cls);
   if (cls === "done") el.querySelector(".bar i").style.width = "100%";
 }
+// Live speed: smoothed bytes/s from successive progress samples.
+function fmtRate(b) {
+  const u = ["B", "KB", "MB", "GB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (b >= 100 || i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i] + "/s";
+}
+function fmtLeft(s) {
+  if (!isFinite(s) || s < 0) return "";
+  s = Math.round(s);
+  return s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m left`
+       : s >= 60 ? `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s left` : `${s}s left`;
+}
+function speed(el, key, bytes, total) {
+  if (!el[key] && !(bytes > 0)) return "";  // start the clock at the first byte, not during connect
+  const now = performance.now() / 1000, m = el[key] || (el[key] = { t0: now, t: now, b: bytes, rate: 0 });
+  const dt = now - m.t;
+  if (dt >= 0.5) {
+    const r = Math.max(0, (bytes - m.b) / dt);
+    m.rate = m.rate ? 0.6 * m.rate + 0.4 * r : r;
+    m.t = now; m.b = bytes;
+  }
+  if (!m.rate) return "";
+  const left = total ? fmtLeft((total - bytes) / m.rate) : "";
+  return " · " + fmtRate(m.rate) + (left ? " · " + left : "");
+}
+function average(el, key, total) {
+  const m = el[key]; if (!m || !total) return "";
+  const dt = performance.now() / 1000 - m.t0;
+  return dt > 0.3 ? " · " + fmtRate(total / dt) + " avg" : "";
+}
 function upload(file, dev, dest, el) {
   return new Promise(resolve => {
     const x = new XMLHttpRequest();
@@ -229,12 +259,12 @@ function upload(file, dev, dest, el) {
       if (!e.lengthComputable) return;
       const p = Math.round(100 * e.loaded / e.total);
       // for another device the upload is the first half of the journey
-      setRow(el, { state: `uploading ${p}%`, pct: remote ? p / 2 : p });
+      setRow(el, { state: `uploading ${p}%` + speed(el, "_up", e.loaded, e.total), pct: remote ? p / 2 : p });
     };
     x.onload = () => {
       let r = {}; try { r = JSON.parse(x.responseText); } catch {}
       if (x.status !== 200) setRow(el, { state: "failed", detail: r.error || "HTTP " + x.status, cls: "failed" });
-      else if (r.status === "done") setRow(el, { state: "saved", detail: r.saved, cls: "done" });
+      else if (r.status === "done") setRow(el, { state: "saved" + average(el, "_up", file.size), detail: r.saved, cls: "done" });
       else { setRow(el, { state: "sending…", detail: `to ${r.device}:${r.dest} via ${r.via}`, pct: 50 }); active.set(r.job, el); poll(); }
       resolve();
     };
@@ -259,10 +289,11 @@ async function poll() {
       for (const [id, st] of Object.entries(r)) {
         const el = active.get(id); if (!el) continue;
         const p = parseInt(st.progress) || 0;
-        if (st.status === "done") { setRow(el, { state: "sent", detail: st.to.replace(/ \(.*\)$/, "") + "/" + st.name, cls: "done" }); active.delete(id); }
+        if (st.status === "done") { setRow(el, { state: "sent" + (average(el, "_tx", st.total_bytes) || (st.speed ? " · " + st.speed + " avg" : "")), detail: st.to.replace(/ \(.*\)$/, "") + "/" + st.name, cls: "done" }); active.delete(id); }
         else if (st.status === "failed" || st.status === "cancelled") { setRow(el, { state: st.status, detail: st.error || "", cls: "failed" }); active.delete(id); }
         else if (st.waiting) setRow(el, { state: `${st.waiting} · ${p}% kept`, pct: 50 + p / 2 });
-        else setRow(el, { state: `sending ${p}%` + (st.speed ? " · " + st.speed : ""), pct: 50 + p / 2 });
+        else if (!st.copied_bytes && !el._tx) setRow(el, { state: "connecting…", pct: 50 });
+        else setRow(el, { state: `sending ${p}%` + (st.copied_bytes != null ? speed(el, "_tx", st.copied_bytes, st.total_bytes) : ""), pct: 50 + p / 2 });
       }
     } catch {}
     await new Promise(r => setTimeout(r, 1000));

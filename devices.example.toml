@@ -30,6 +30,6 @@ inbox = "~/Downloads"
 
 [devices.pop]
 kind = "linux"
-host = "study-buddy"          # the Pop!_OS COSMIC laptop's Tailscale name
+host = "tejas-omen-1"         # the Pop!_OS COSMIC laptop (HP Omen; "study-buddy" is the Azure VM)
 ssh_user = "tejas"
 aliases = ["popos", "cosmic"]
