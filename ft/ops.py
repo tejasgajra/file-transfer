@@ -4,13 +4,15 @@ from __future__ import annotations
 import glob
 import os
 import re
+import shutil
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
 from .config import ANDROID_STORAGE, KINDS, Config, FtError
 from .transport import Endpoint, Local, qpath, reachable, resolve, usb_serial
 
-PRUNE = ["node_modules", "__pycache__", "site-packages", ".*"]
+PRUNE = ["node_modules", "__pycache__", "site-packages", ".*",
+         "$RECYCLE.BIN", "System Volume Information", "Config.Msi", "MSOCache", "steamapps"]  # Windows disks
 
 
 def human(n: int | None) -> str:
@@ -113,7 +115,42 @@ def size_of(ep: Endpoint, path: str) -> int | None:
         return None
 
 
-def device_status(cfg: Config) -> list[dict]:
+def disk_space(cfg: Config, dev) -> dict:
+    """Free/total bytes on the device's main storage, plus each extra drive."""
+    places = [("main", ANDROID_STORAGE if dev.is_android else "~")] + list(dev.drives.items())
+    try:
+        ep = resolve(cfg, dev)
+        sizes = []
+        if isinstance(ep, Local):
+            for _, path in places:
+                try:
+                    u = shutil.disk_usage(os.path.expanduser(path))
+                    sizes.append((u.free, u.total))
+                except OSError:
+                    sizes.append(None)  # drive not mounted
+        else:
+            cmd = "; ".join(f"df -Pk {qpath(p)} 2>/dev/null | tail -n 1 || echo -" for _, p in places)
+            for line in ep.sh(cmd, timeout=10, allow_fail=True).splitlines():
+                f = line.split()
+                sizes.append((int(f[3]) * 1024, int(f[1]) * 1024) if len(f) >= 6 and f[1].isdigit() else None)
+    except (FtError, OSError, ValueError):
+        return {}
+    out = {}
+    if sizes and sizes[0]:
+        free, total = sizes[0]
+        out = {"free_bytes": free, "total_bytes": total, "free": human(free), "total": human(total)}
+    drives = []
+    for (name, path), sz in zip(places[1:], sizes[1:]):
+        d = {"name": name, "path": path, "mounted": bool(sz)}
+        if sz:
+            d.update(free_bytes=sz[0], total_bytes=sz[1], free=human(sz[0]), total=human(sz[1]))
+        drives.append(d)
+    if drives:
+        out["drives"] = drives
+    return out
+
+
+def device_status(cfg: Config, space: bool = True) -> list[dict]:
     def one(dev):
         row = {"name": dev.name, "kind": dev.kind, "host": dev.host, "aliases": dev.aliases, "inbox": dev.inbox}
         if cfg.self_name == dev.name:
@@ -125,6 +162,8 @@ def device_status(cfg: Config) -> list[dict]:
             if reachable(dev):
                 via.append("tailscale")
             row.update(online=bool(via), via=via)
+        if space and row["online"]:
+            row.update(disk_space(cfg, dev))
         return row
 
     with ThreadPoolExecutor(max_workers=8) as ex:  # reachability checks run in parallel

@@ -26,6 +26,7 @@ kind = "linux"
 host = "tejas-dell"
 ssh_user = "tejas"           # needed from Termux, whose own username differs
 aliases = ["mint", "laptop"]
+drives = { hdd = "/mnt/data" }   # extra disks: ft devices shows their space; send to "hdd/movies"
 inbox = "~/Downloads"
 
 [devices.pop]

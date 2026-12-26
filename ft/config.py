@@ -41,10 +41,25 @@ class Device:
     roots: list[str] = field(default_factory=list)
     inbox: str = ""
     aliases: list[str] = field(default_factory=list)
+    drives: dict[str, str] = field(default_factory=dict)  # extra disks, name -> mount path
 
     @property
     def is_android(self) -> bool:
         return self.kind == "android"
+
+    def dest(self, d: str | None) -> str:
+        """Destination folder: empty -> inbox; "hdd" or "hdd/movies" -> that drive's path."""
+        if not d:
+            return self.inbox
+        head, _, rest = d.strip().strip("/").partition("/") if not d.startswith(("/", "~")) else ("", "", "")
+        if head.lower() == "downloads" and not rest:
+            return self.inbox
+        for name, path in self.drives.items():
+            if head.lower() == name.lower():
+                return path.rstrip("/") + ("/" + rest if rest else "")
+        if not d.startswith(("/", "~")):  # "movies" -> a folder inside Downloads, never the cwd
+            return self.inbox.rstrip("/") + "/" + d.strip().strip("/")
+        return d
 
 
 def norm(s: str) -> str:
@@ -61,6 +76,7 @@ class Config:
         for name, d in data.get("devices", {}).items():
             kind = d.get("kind", "linux")
             android = kind == "android"
+            drives = {k: str(v) for k, v in (d.get("drives") or {}).items()}
             self.devices[name] = Device(
                 name=name,
                 kind=kind,
@@ -68,9 +84,10 @@ class Config:
                 ssh_user=d.get("ssh_user"),
                 ssh_port=int(d.get("ssh_port", 8022 if android else 22)),
                 adb_serial=d.get("adb_serial") or _linked_serials().get(name),
-                roots=d.get("roots") or ([ANDROID_STORAGE] if android else ["~"]),
+                roots=d.get("roots") or ([ANDROID_STORAGE] if android else ["~"]) + list(drives.values()),
                 inbox=d.get("inbox") or (f"{ANDROID_STORAGE}/Download" if android else "~/Downloads"),
                 aliases=d.get("aliases", []),
+                drives=drives,
             )
         self_file = path.parent / "self"  # per-device override, so devices.toml can be identical everywhere
         file_self = self_file.read_text().strip() if self_file.exists() else None

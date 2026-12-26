@@ -53,7 +53,7 @@ TOOLS = [
             "from_device": {"type": "string"},
             "path": {"type": "string", "description": "Exact path on the source device (from find_files)"},
             "to_device": {"type": "string", "description": "Use 'this' for the machine you are running on"},
-            "dest_dir": {"type": "string", "description": "Optional destination folder, e.g. ~/Videos"},
+            "dest_dir": {"type": "string", "description": "Optional destination folder, e.g. ~/Videos. A device's extra drive can be named directly: 'hdd' or 'hdd/movies' (see list_devices drives)"},
             "via": VIA,
             "wait_seconds": {"type": "integer", "default": 15},
         }, "required": ["from_device", "path", "to_device"]},

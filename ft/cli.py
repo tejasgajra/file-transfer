@@ -89,7 +89,11 @@ def main(argv: list[str] | None = None) -> int:
             for d in ops.device_status(cfg):
                 mark = "*" if d.get("this_device") else " "
                 via = ", ".join(d["via"]) or "unreachable"
-                print(f"{mark} {d['name']:<10} {d['kind']:<8} {via:<16} {d['host'] or ''}")
+                free = f"{d['free']} free of {d['total']}" if "free" in d else ""
+                print(f"{mark} {d['name']:<10} {d['kind']:<8} {via:<16} {d['host'] or '':<18} {free}")
+                for dr in d.get("drives", []):
+                    sp = f"{dr['free']} free of {dr['total']}" if dr["mounted"] else "not mounted"
+                    print(f"{'':<38} {dr['name'] + ':':<18} {sp}  ({dr['path']})")
             return 0
         if a.cmd == "find":
             r = ops.find_files(cfg, a.device, " ".join(a.query), a.kind, a.limit, a.via, a.path)

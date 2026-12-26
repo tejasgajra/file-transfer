@@ -26,7 +26,11 @@ Add `--via usb` or `--via net` to force a route. Add `-d` to start a transfer wi
 - On the laptop running it: http://localhost:8484
 - From your phone, tab or other laptop: `http://<laptop's tailscale name>:8484`, e.g. http://tejas-dell:8484
 
-Files for the laptop itself are saved directly. For any other device the file is uploaded to the laptop, then sent with the usual ft transfer: USB if plugged in, otherwise Tailscale. Progress shows on the page.
+Files for the laptop itself are saved directly. For any other device the file is uploaded to the laptop, then sent with the usual ft transfer: USB if plugged in, otherwise Tailscale. Progress and speed show on the page.
+
+Each device card shows its free space (the bar turns red under 10% free), and Send is blocked if the files won't fit. `ft devices` and the MCP `list_devices` tool report free space too.
+
+**Extra drives.** List a device's other disks in `devices.toml`, e.g. `drives = { hdd = "/mnt/data" }` under `[devices.dell]`. ft then shows each drive's free space, searches it with `ft find`, and accepts the drive's name as a destination: `ft get tab <path> --to hdd/movies`, the page's **hdd** button, or "send it to the hdd movies folder" in Claude. A folder name that isn't a drive (e.g. `movies`) means a folder inside Downloads.
 
 Install it as a login service with `./install.sh --web` (systemd user unit `ft-web`). Manage it with `systemctl --user status|restart|stop ft-web`.
 

@@ -53,9 +53,21 @@ input[type=file] { display: none; }
 .dev .top { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .dev svg { width: 18px; height: 18px; color: var(--muted); }
 .dev .via { font-size: 12px; color: var(--muted); }
+.dev .space { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; width: 100%; margin-top: 4px;
+              font-variant-numeric: tabular-nums; }
+.dev .meter { display: block; height: 4px; width: 100%; border-radius: 2px; background: var(--line); overflow: hidden; }
+.dev .meter i { display: block; height: 100%; background: var(--muted); opacity: .7; }
+.dev .meter i.low { background: var(--err); opacity: 1; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 4px; vertical-align: 1px; }
 .dev:disabled .dot { background: var(--muted); }
 
+#places { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+#places:empty { display: none; }
+.place { font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+         color: var(--muted); background: var(--card); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.place:hover { color: var(--text); }
+.place[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.dev .drive { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 label.folder { display: block; margin-top: 12px; font-size: 13px; color: var(--muted); }
 #dest { width: 100%; margin-top: 4px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--card);
   border: 1px solid var(--line); border-radius: 10px; }
@@ -104,6 +116,7 @@ label.folder { display: block; margin-top: 12px; font-size: 13px; color: var(--m
   <label class="folder">Folder <span id="dest-hint"></span>
     <input id="dest" type="text" autocomplete="off" spellcheck="false" placeholder="Downloads">
   </label>
+  <div id="places"></div>
 
   <button id="send" disabled>Send</button>
   <div class="hint" id="hint">Add files, then choose a device.</div>
@@ -157,6 +170,29 @@ document.addEventListener("dragover", e => e.preventDefault());
 document.addEventListener("drop", e => { e.preventDefault(); if (e.target !== drop && !drop.contains(e.target)) addFiles(e.dataTransfer.files); });
 
 // ---------- devices ----------
+function fmtSize(b) {
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return (i === 0 ? b.toFixed(0) : b.toFixed(1)) + " " + u[i];
+}
+// Which disk a destination folder lands on: an extra drive (by path or name) or the main storage.
+function destSpace(d, v) {
+  const drives = (d.drives || []).filter(x => x.mounted);
+  const hit = drives.find(x => v === x.name || v.startsWith(x.name + "/") || v === x.path || v.startsWith(x.path.replace(/\/$/, "") + "/"));
+  return hit || d;
+}
+function renderPlaces(d) {
+  const el = $("#places"), drives = d ? (d.drives || []).filter(x => x.mounted) : [];
+  if (!drives.length) { el.innerHTML = ""; return; }
+  const v = $("#dest").value.trim(), cur = destSpace(d, v);
+  el.innerHTML = [`<button type="button" class="place" data-v="" aria-pressed="${cur === d}">Downloads${d.free ? " · " + esc(d.free) + " free" : ""}</button>`]
+    .concat(drives.map(x => `<button type="button" class="place" data-v="${esc(x.path)}" aria-pressed="${cur === x}">${esc(x.name)} · ${esc(x.free)} free</button>`)).join("");
+}
+$("#places").addEventListener("click", e => {
+  const b = e.target.closest(".place"); if (!b) return;
+  $("#dest").value = b.dataset.v; update(); $("#dest").focus();
+});
+$("#dest").addEventListener("input", () => update());
 function viaText(d) {
   if (d.this_device) return "this computer";
   if (!d.online) return "offline";
@@ -177,7 +213,10 @@ function renderDevices() {
   $("#devices").innerHTML = sorted.map(d =>
     `<button class="dev" data-name="${esc(d.name)}" aria-pressed="${d.name === target}" ${d.online ? "" : "disabled"}>
        <span class="top">${ICON[d.kind] || ICON.linux}${esc(d.name)}</span>
-       <span class="via"><span class="dot"></span>${viaText(d)}</span></button>`).join("");
+       <span class="via"><span class="dot"></span>${viaText(d)}</span>
+       ${d.free ? `<span class="space" title="${esc(d.free)} free of ${esc(d.total)}"><span class="meter"><i style="width:${
+         Math.round(100 * (1 - d.free_bytes / d.total_bytes))}%" class="${d.free_bytes / d.total_bytes < 0.1 ? "low" : ""}"></i></span>${esc(d.free)} free</span>` : ""}
+       ${(d.drives || []).filter(x => x.mounted).map(x => `<span class="drive">${esc(x.name)} · ${esc(x.free)} free</span>`).join("")}</button>`).join("");
   update();
 }
 $("#devices").addEventListener("click", e => {
@@ -189,12 +228,17 @@ function update() {
   const d = devices.find(x => x.name === target);
   $("#dest").placeholder = d ? d.inbox : "Downloads";
   $("#dest-hint").textContent = d ? "(empty = " + d.inbox + ")" : "";
+  renderPlaces(d);
   const btn = $("#send");
-  btn.disabled = sending || !files.length || !target;
+  const need = files.reduce((n, f) => n + f.size, 0);
+  const space = d && destSpace(d, $("#dest").value.trim());
+  const full = space && space.free_bytes != null && need > space.free_bytes;
+  btn.disabled = sending || !files.length || !target || full;
   btn.textContent = files.length && target
     ? `Send ${files.length} file${files.length > 1 ? "s" : ""} to ${target}` : "Send";
   $("#hint").textContent = sending ? "Uploading…" : !files.length ? "Add files, then choose a device."
-    : !target ? "Choose a device to send to." : "";
+    : !target ? "Choose a device to send to."
+    : full ? `Not enough space on ${target}${space.name ? " " + space.name : ""}: needs ${fmtSize(need)}, ${space.free} free.` : "";
 }
 
 // ---------- sending ----------

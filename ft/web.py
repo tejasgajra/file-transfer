@@ -134,7 +134,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise FtError("Content-Length required")
             local = dev.name == cfg.self_name
             if local:
-                folder = Path(os.path.expanduser(dest or dev.inbox))
+                folder = Path(os.path.expanduser(dev.dest(dest)))
                 folder.mkdir(parents=True, exist_ok=True)
                 final = unique_path(folder, name)
                 tmp = folder / f".{final.name}.ft-upload"

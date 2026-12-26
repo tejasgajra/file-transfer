@@ -113,7 +113,7 @@ def start(cfg: Config, src_device: str, src_path: str, dst_device: str, dst_dir:
     size = info["size"]
     if info["is_dir"]:
         size = size_of(src_ep, src_path) or 0
-    dst_dir = dst_dir or dst_dev.inbox
+    dst_dir = dst_dev.dest(dst_dir)
     job_id = time.strftime("%m%d") + "-" + secrets.token_hex(3)
     legs, nets = [], []
     net = lambda *eps: next((e.dev.name for e in eps if isinstance(e, Ssh)), None)
