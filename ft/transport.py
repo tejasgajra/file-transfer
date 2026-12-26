@@ -65,7 +65,8 @@ class Ssh(Endpoint):
         self.port = dev.ssh_port
 
     def ssh_cmd(self) -> str:
-        return f"ssh -p {self.port} -o BatchMode=yes -o ConnectTimeout=8"
+        return (f"ssh -p {self.port} -o BatchMode=yes -o ConnectTimeout=8"
+                " -o ServerAliveInterval=15 -o ServerAliveCountMax=4")
 
     def argv(self, cmd):
         return shlex.split(self.ssh_cmd()) + [self.target, cmd]

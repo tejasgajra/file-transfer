@@ -58,8 +58,15 @@ Wireless transfers need an SSH server on the device. Termux provides it.
    curl -fsSL https://raw.githubusercontent.com/tejasgajra/file-transfer/main/android/bootstrap.sh | sh -s phone   # or: sh -s tab
    ```
    This installs python/rsync/openssh, starts sshd on :8022, and trusts the laptops through the keys on github.com/tejasgajra.keys.
-3. When Android asks, allow Termux **All files access**. Without it, Termux can't list PDFs and other documents. Set Termux's battery use to Unrestricted.
+3. When Android asks, allow Termux **All files access**. Without it, Termux can't list PDFs and other documents.
 4. Open Termux once after a reboot, or install Termux:Boot, so `sshd` is running.
+
+**Keep transfers going while the phone is locked or you use other apps.** ft holds a Termux wake lock for
+the length of each transfer. If the connection still drops (a call, walking out of Wi-Fi), it waits for
+the device to come back and continues from where it stopped, for up to 30 minutes (`FT_RETRY_MINUTES`).
+Android can still kill Termux outright, so set these once:
+- Settings → Apps → Termux → Battery → **Unrestricted** (OnePlus: also allow background activity).
+- In the app switcher, lock Termux (long-press its card → Lock) so clearing recents doesn't close it.
 
 **Sending a PDF from the phone:** Share → Termux → **Edit**. It asks which device and sends the file. From a Termux shell, `ft send file.pdf laptop` works too.
 
@@ -83,7 +90,8 @@ Then ask: *"transfer the Interstellar movie from my tab to this PC, I've plugged
 |---|---|
 | Android (USB) → here | `adb pull -a` |
 | here → Android (USB) | `adb push` |
-| SSH device → here, or here → SSH device | `rsync -a --partial-dir=.ft-partial` over `ssh` (resumable) |
+| SSH device → here, or here → SSH device | `rsync -a --partial-dir=.ft-partial` over `ssh` (resumes after a dropped connection) |
 | A → B, neither is this machine | A → `~/.local/state/ft/relay/` → B |
 
-Job state and logs are kept in `~/.local/state/ft/jobs/`.
+Job state and logs are kept in `~/.local/state/ft/jobs/`. Files sent to Android get today's date and are
+added to Android's media index, so they show up in Downloads in the Files app.

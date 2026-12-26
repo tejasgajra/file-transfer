@@ -20,6 +20,8 @@ def _follow(cfg: Config, job_id: str) -> int:
             line = f"\r{st['status']:<9} {st.get('progress', ''):>4}  {copied}{st['size']}  {st.get('speed', '')}"
             if "eta_s" in st:
                 line += f"  eta {st['eta_s'] // 60}m{st['eta_s'] % 60:02d}s"
+            if "waiting" in st:
+                line += f"  {st['waiting']}"
             print(line.ljust(70), end="", flush=True)
             if st["status"] not in ("queued", "running"):
                 print()

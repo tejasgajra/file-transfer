@@ -261,6 +261,7 @@ async function poll() {
         const p = parseInt(st.progress) || 0;
         if (st.status === "done") { setRow(el, { state: "sent", detail: st.to.replace(/ \(.*\)$/, "") + "/" + st.name, cls: "done" }); active.delete(id); }
         else if (st.status === "failed" || st.status === "cancelled") { setRow(el, { state: st.status, detail: st.error || "", cls: "failed" }); active.delete(id); }
+        else if (st.waiting) setRow(el, { state: `${st.waiting} · ${p}% kept`, pct: 50 + p / 2 });
         else setRow(el, { state: `sending ${p}%` + (st.speed ? " · " + st.speed : ""), pct: 50 + p / 2 });
       }
     } catch {}
